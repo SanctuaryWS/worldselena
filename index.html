@@ -150,9 +150,21 @@ header{display:flex;align-items:center;gap:15px;margin-bottom:22px}.logo{width:7
 </nav>
 <section id="home" class="view active">
 <div class="hero"><h2>Добро пожаловать в Sanctuary</h2><p>Здесь собран каталог книг, авторов и целых книжных серий, которые мы с любовью перевели для вас. Оставайтесь, выбирайте свою историю и наслаждайтесь чтением. Используйте поиск или алфавит, чтобы быстро найти нужное произведение.</p></div>
-<h2 class="home-books-title" id="homeBooksTitle">Новинки / Активные</h2>
+<div id="homeActiveBlock">
+<h2 class="home-books-title">Активные</h2>
+<div class="grid" id="homeActiveGrid"></div>
+<button class="btn home-show-all" id="homeActiveShowAll">Показать все активные</button>
+</div>
+<div id="homeNewBlock">
+<h2 class="home-books-title">Новинки</h2>
+<div class="grid" id="homeNewGrid"></div>
+<button class="btn home-show-all" id="homeNewShowAll">Показать все новинки</button>
+</div>
+<div id="homeResultsBlock" style="display:none">
+<h2 class="home-books-title" id="homeBooksTitle">Результаты поиска</h2>
 <div class="grid" id="homeGrid"></div>
 <button class="btn home-show-all" id="homeShowAll">Показать все книги</button>
+</div>
 <div class="search-section home-search-block"><h2 class="section-title">Поиск книг</h2><p class="section-subtitle">Выберите активную букву или введите название книги, автора либо серии.</p><input class="search" id="searchInput" placeholder="Название книги, автор или серия…"></div>
 <div class="compact-alphabet home-alphabet"><h3>Книги по алфавиту</h3><div class="alphabet" id="alphabet"></div></div>
 <div class="stats" id="stats"></div>
@@ -6202,7 +6214,7 @@ function surnameLetter(name){const parts=String(name||'').trim().split(/\s+/);re
                     ИНТЕРФЕЙС И ЛОГИКА
 ========================================================== */
 const state={
-  homeLetter:'',homeExpanded:false,authorLetter:'',seriesLetter:'',standaloneLetter:'',booksLetter:'',
+  homeLetter:'',homeExpanded:false,homeActiveExpanded:false,homeNewExpanded:false,authorLetter:'',seriesLetter:'',standaloneLetter:'',booksLetter:'',
   authorQuery:'',seriesQuery:'',standaloneQuery:'',booksQuery:'',genre:'',topic:'',standaloneGenre:'',standaloneTopic:'',
   authorsExpanded:false,seriesExpanded:false,standaloneExpanded:false,booksExpanded:false
 };
@@ -6236,26 +6248,28 @@ function homeSearchMatches(book,query){
 function renderHome(){
   const rawQuery=$('#searchInput').value||'';
   const q=searchNorm(rawQuery);
-  let list;
   const filtered=!!(q||state.homeLetter);
-
+  $('#homeResultsBlock').style.display=filtered?'':'none';
   if(filtered){
-    list=books.filter(b=>{
+    $('#homeActiveBlock').style.display='none';
+    $('#homeNewBlock').style.display='none';
+    const list=books.filter(b=>{
       const letterOk=!state.homeLetter||searchNorm(shortTitle(b)).startsWith(searchNorm(state.homeLetter));
       const searchOk=!q||homeSearchMatches(b,rawQuery);
       return letterOk&&searchOk;
     });
-    $('#homeBooksTitle').textContent='Результаты поиска';
+    renderBookGrid($('#homeGrid'),list);
+    applyGridLimit($('#homeGrid'),$('#homeShowAll'),true,state.homeExpanded,180,'Показать все книги');
   }else{
-    const newBooks=books.filter(b=>norm(b.status)==='новинка');
-    const activeBooks=books.filter(b=>norm(b.status)==='активный');
-    list=[...newBooks,...activeBooks];
-    $('#homeBooksTitle').textContent='Новинки / Активные';
+    const renderStatus=(block,grid,button,status,expanded,label)=>{
+      const list=books.filter(b=>norm(b.status)===status);
+      $(block).style.display=list.length?'':'none';
+      renderBookGrid($(grid),list);
+      if(list.length)applyGridLimit($(grid),$(button),false,expanded,180,label);
+    };
+    renderStatus('#homeActiveBlock','#homeActiveGrid','#homeActiveShowAll','активный',state.homeActiveExpanded,'Показать все активные');
+    renderStatus('#homeNewBlock','#homeNewGrid','#homeNewShowAll','новинка',state.homeNewExpanded,'Показать все новинки');
   }
-
-  const root=$('#homeGrid');
-  renderBookGrid(root,list);
-  applyGridLimit(root,$('#homeShowAll'),filtered,state.homeExpanded,180,'Показать все книги');
 }
 function renderHomeAlphabet(){renderAlphabetInto('#alphabet',books.map(shortTitle),state.homeLetter,l=>{state.homeLetter=l;state.homeExpanded=false;renderHomeAlphabet();renderHome()})}
 function renderStats(){const authors=unique(books.flatMap(authorsOf)),series=unique(books.flatMap(seriesListOf));$('#stats').innerHTML=`<div class="stat"><strong>${books.length}</strong><span>Книг</span></div><div class="stat"><strong>${authors.length}</strong><span>Авторов</span></div><div class="stat"><strong>${series.length}</strong><span>Серий</span></div>`}
@@ -6481,12 +6495,14 @@ function seriesMaterialsHTML(items){
 function showModal(html){$('#modalContent').innerHTML=html;$('#modalBackdrop').classList.add('open');$('#modal').scrollTop=0}
 function closeModal(){$('#modalBackdrop').classList.remove('open')}
 
-$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');$$('.view').forEach(v=>v.classList.remove('active'));$('#'+t.dataset.view).classList.add('active');if(t.dataset.view==='authors')renderAuthors();if(t.dataset.view==='series')renderSeries();if(t.dataset.view==='standalone')renderStandalones();if(t.dataset.view==='books')renderAllBooks();scrollTo({top:0,behavior:'smooth'})});
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');$$('.view').forEach(v=>v.classList.remove('active'));$('#'+t.dataset.view).classList.add('active');if(t.dataset.view==='home')renderHome();if(t.dataset.view==='authors')renderAuthors();if(t.dataset.view==='series')renderSeries();if(t.dataset.view==='standalone')renderStandalones();if(t.dataset.view==='books')renderAllBooks();scrollTo({top:0,behavior:'smooth'})});
 $('#searchInput').oninput=()=>{state.homeLetter='';state.homeExpanded=false;renderHomeAlphabet();renderHome()};
 $('#authorSearch').oninput=e=>{state.authorQuery=e.target.value;state.authorLetter='';state.authorsExpanded=false;renderAuthors()};
 $('#seriesSearch').oninput=e=>{state.seriesQuery=e.target.value;state.seriesLetter='';state.seriesExpanded=false;renderSeries()};
 $('#standaloneSearch').oninput=e=>{state.standaloneQuery=e.target.value;state.standaloneLetter='';state.standaloneExpanded=false;renderStandalones()};
 $('#booksSearch').oninput=e=>{state.booksQuery=e.target.value;state.booksLetter='';state.booksExpanded=false;renderAllBooks()};
+$('#homeActiveShowAll').onclick=()=>{state.homeActiveExpanded=!state.homeActiveExpanded;renderHome()};
+$('#homeNewShowAll').onclick=()=>{state.homeNewExpanded=!state.homeNewExpanded;renderHome()};
 $('#homeShowAll').onclick=()=>{state.homeExpanded=!state.homeExpanded;renderHome()};
 $('#authorsShowAll').onclick=()=>{state.authorsExpanded=!state.authorsExpanded;renderAuthors()};
 $('#seriesShowAll').onclick=()=>{state.seriesExpanded=!state.seriesExpanded;renderSeries()};
